@@ -9,7 +9,7 @@
   });
   const $ = (s, el = document) => el.querySelector(s);
   const TZ = "Europe/Copenhagen";
-  const VERSION = 5; // tæl op ved hver udgivelse (også ?v= i index.html og CACHE i sw.js)
+  const VERSION = 6; // tæl op ved hver udgivelse (også ?v= i index.html og CACHE i sw.js)
 
   // ---------------------------------------------------------------- små hjælpere
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -506,6 +506,7 @@
     out += `<div class="panel"><span class="kicker">Opdateringer</span>
       <span class="muted">${S.syncedAt ? `Sidst hentet ${new Date(S.syncedAt).toLocaleString("da-DK", { timeZone: TZ, dateStyle: "short", timeStyle: "short" })}.` : "Ikke hentet endnu."} Appen virker uden net; tryk her, når du har dækning, for at få aflysninger og ændringer.</span>
       ${S.lineupLog ? `<span class="muted small">Festivalens program tjekket ${new Date(S.lineupLog.ran_at || Date.now()).toLocaleString("da-DK", { timeZone: TZ, dateStyle: "short", timeStyle: "short" })}: ${S.lineupLog.ok ? `${S.lineupLog.bands} navne` : "fejl – " + esc(S.lineupLog.message || "")}</span>` : `<span class="muted small">Festivalens program er ikke tjekket endnu.</span>`}
+      ${S.lineupMsg ? `<span class="notice ${/^Fejl|Uventet/.test(S.lineupMsg) ? "error" : "ok"}" style="font-size:13px">${esc(S.lineupMsg)}</span>` : ""}
       <button type="button" class="key primary wide" data-act="refresh">Hent opdateringer</button>
       ${"Notification" in window && Notification.permission !== "granted" ? `<button type="button" class="key wide" data-act="notif">Slå påmindelser til</button><span class="muted small">Påmindelser virker, mens appen er åben (på iPhone: føj appen til hjemmeskærmen først).</span>` : ""}
     </div>`;
@@ -691,21 +692,27 @@
 
   // Henter lineup fra roskilde-festival.dk via Supabase-funktionen rf-lineup.
   async function checkLineup(force) {
-    if (!navigator.onLine) return null;
+    if (!navigator.onLine) { S.lineupMsg = "Ingen forbindelse til festivalens program."; return null; }
     store.set("rf-lineup-check", Date.now());
     S.syncing = true; syncLabel();
     try {
       const { data, error } = await sb.functions.invoke("rf-lineup", { body: { year: year(), force } });
       if (error) {
         let why = error.message || String(error);
-        try { const b = await error.context.json(); why = b.error || why; } catch (_) { /* */ }
+        const st = error.context && error.context.status;
+        try { const b = await error.context.clone().json(); why = b.error || b.message || b.msg || why; } catch (_) {
+          try { why = (await error.context.text()).slice(0, 200) || why; } catch (__) { /* */ }
+        }
+        if (st) why += ` (svar ${st})`;
+        S.lineupMsg = "Fejl: " + why;
         console.warn("Lineup", why); if (force) toast("Kunne ikke hente lineup: " + why, true); return null;
       }
+      S.lineupMsg = data && data.skipped ? "Tjekket for lidt siden." : data && data.ok ? `Svar: ${data.bands} navne, ${data.details} kunstnersider.` : "Uventet svar: " + JSON.stringify(data).slice(0, 200);
       if (force && data && data.skipped) toast("Festivalens program blev tjekket for under et minut siden.");
       if (force && data && data.ok && !(data.added || []).length) toast(`Festivalens program tjekket: ${data.bands} navne.`);
       if (data && data.added && data.added.length) toast(`${data.added.length} nye navne: ${data.added.slice(0, 4).join(", ")}${data.added.length > 4 ? " …" : ""}`);
       return data;
-    } catch (e) { return null; } finally { S.syncing = false; syncLabel(); }
+    } catch (e) { S.lineupMsg = "Fejl: " + (e.message || e); return null; } finally { S.syncing = false; syncLabel(); }
   }
 
   // ---------------------------------------------------------------- opstart og login
