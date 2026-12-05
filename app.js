@@ -9,7 +9,7 @@
   });
   const $ = (s, el = document) => el.querySelector(s);
   const TZ = "Europe/Copenhagen";
-  const VERSION = 6; // tæl op ved hver udgivelse (også ?v= i index.html og CACHE i sw.js)
+  const VERSION = 7; // tæl op ved hver udgivelse (også ?v= i index.html og CACHE i sw.js)
 
   // ---------------------------------------------------------------- små hjælpere
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

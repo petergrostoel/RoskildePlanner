@@ -41,7 +41,7 @@ Virker på telefonen som en app (føj til hjemmeskærm) og offline på festivale
 
 ## Mangler endnu
 
-- Genre: festivalens sider har ingen genre; i stedet vises festivalens korte beskrivelse.
+- Genre hentes fra MusicBrainz (15 bands pr. hentning), da festivalens sider ikke har genre.
 - Spotify-playliste efter festivalen (kræver en Spotify-app og login).
 - Festivalens officielle kort med din position (kræver kortet/tilladelse fra festivalen).
 - Påmindelser når appen er lukket (kræver en lille server; i dag virker de, mens appen er åben).
