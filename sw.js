@@ -1,7 +1,7 @@
 // Service worker: appen virker offline. Netværk først, ellers den gemte kopi.
-const CACHE = "rf-v3";
+const CACHE = "rf-v4";
 const FILES = [
-  "./", "index.html", "styles.css", "config.js", "stages.js", "planner.js", "app.js", "manifest.json",
+  "./", "index.html", "manifest.json",
   "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png",
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js",
 ];
@@ -18,7 +18,8 @@ self.addEventListener("fetch", (e) => {
   if (url.hostname.endsWith(".supabase.co")) return; // data styres af appen selv
   const same = url.origin === location.origin;
   e.respondWith(
-    fetch(same ? new Request(req, { cache: "no-cache" }) : req)
+    // Navigering kan ikke laves om til en ny Request; resten hentes altid frisk fra serveren.
+    fetch(same && req.mode !== "navigate" ? new Request(req.url, { cache: "no-cache" }) : req)
       .then((res) => {
         if (res.ok && (same || url.hostname === "cdn.jsdelivr.net" || url.hostname.endsWith("gstatic.com") || url.hostname.endsWith("googleapis.com"))) {
           const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy));

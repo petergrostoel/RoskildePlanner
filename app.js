@@ -9,6 +9,7 @@
   });
   const $ = (s, el = document) => el.querySelector(s);
   const TZ = "Europe/Copenhagen";
+  const VERSION = 4; // tæl op ved hver udgivelse (også ?v= i index.html og CACHE i sw.js)
 
   // ---------------------------------------------------------------- små hjælpere
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -557,6 +558,7 @@
       <div class="panel"><span class="kicker">Data på telefonen</span>
         <span class="muted small">${store.get(queueKey(), []).length} ændringer venter på at blive sendt.</span>
         <button type="button" class="key" data-act="resetcache">Hent alt forfra</button></div>
+      <span class="muted small">App-version ${VERSION}</span>
       <button type="button" class="key wide" data-act="logout">Log ud</button>
       <button type="button" class="key wide" data-act="close">Luk</button>`);
   }
