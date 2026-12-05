@@ -707,7 +707,7 @@
         S.lineupMsg = "Fejl: " + why;
         console.warn("Lineup", why); if (force) toast("Kunne ikke hente lineup: " + why, true); return null;
       }
-      S.lineupMsg = data && data.skipped ? "Tjekket for lidt siden." : data && data.ok ? `Svar: ${data.bands} navne, ${data.details} kunstnersider.` : "Uventet svar: " + JSON.stringify(data).slice(0, 200);
+      S.lineupMsg = data && data.skipped ? "Tjekket for lidt siden." : data && data.ok ? `Svar: ${data.bands} navne, ${data.details} kunstnersider, ${data.genres || 0} genrer fundet.` : "Uventet svar: " + JSON.stringify(data).slice(0, 200);
       if (force && data && data.skipped) toast("Festivalens program blev tjekket for under et minut siden.");
       if (force && data && data.ok && !(data.added || []).length) toast(`Festivalens program tjekket: ${data.bands} navne.`);
       if (data && data.added && data.added.length) toast(`${data.added.length} nye navne: ${data.added.slice(0, 4).join(", ")}${data.added.length > 4 ? " …" : ""}`);

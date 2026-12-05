@@ -93,6 +93,38 @@ export function parseDetail(html) {
   return out;
 }
 
+// ---------- genre fra MusicBrainz (festivalens sider har ingen genre) ----------
+const MB = "https://musicbrainz.org/ws/2";
+const MB_UA = "RoskildePlanner/1.0 ( https://github.com/petergrostoel/RoskildePlanner )";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const norm = (s) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+export async function mbJson(url) {
+  await sleep(1100); // MusicBrainz tillader ca. ét kald i sekundet
+  const r = await fetch(url, { headers: { "User-Agent": MB_UA, Accept: "application/json" } });
+  return r.ok ? r.json() : null;
+}
+// Finder kunstneren via Spotify-linket (sikrest) eller navn + land, og returnerer de 2 mest brugte genrer.
+export async function findGenre(getJson, b) {
+  let mbid = null;
+  const sid = /open\.spotify\.com\/artist\/([A-Za-z0-9]+)/.exec(b.spotify_url || "");
+  if (sid) {
+    const u = await getJson(`${MB}/url?resource=${encodeURIComponent("https://open.spotify.com/artist/" + sid[1])}&inc=artist-rels&fmt=json`);
+    const rel = ((u && u.relations) || []).find((r) => r.artist);
+    if (rel) mbid = rel.artist.id;
+  }
+  if (!mbid) {
+    const q = `artist:"${b.name.replace(/"/g, "")}"` + (b.country && /^[A-Z]{2}$/.test(b.country) ? ` AND country:${b.country}` : "");
+    const s = await getJson(`${MB}/artist?query=${encodeURIComponent(q)}&limit=5&fmt=json`);
+    const a = ((s && s.artists) || []).find((a) => a.score >= 90 && norm(a.name) === norm(b.name));
+    if (a) mbid = a.id;
+  }
+  if (!mbid) return null;
+  const a = await getJson(`${MB}/artist/${mbid}?inc=genres+tags&fmt=json`);
+  if (!a) return null;
+  const list = ((a.genres && a.genres.length ? a.genres : a.tags) || []).filter((g) => g.count > 0).sort((x, y) => y.count - x.count).map((g) => g.name);
+  return list.slice(0, 2).join(", ") || null;
+}
+
 // ---------- selve funktionen ----------
 async function get(url) {
   const r = await fetch(url, { headers: { "User-Agent": UA, "Accept-Language": "da" } });
@@ -152,9 +184,19 @@ async function handler(req) {
     const gone = [...bySlug.keys()].filter((s) => !list.some((b) => b.slug === s) && !bySlug.get(s).cancelled);
     if (gone.length) await admin.from("rf_bands").update({ cancelled: true, updated_at: now }).eq("year", year).in("slug", gone);
 
+    // Genre: højst 20 bands pr. kørsel (MusicBrainz er langsom med vilje). '' = ikke fundet, prøv ikke igen.
+    const { data: noGenre } = await admin.from("rf_bands").select("id, name, country, spotify_url").eq("year", year).is("genre", null).limit(20);
+    let genres = 0;
+    for (const b of noGenre || []) {
+      let g = null;
+      try { g = await findGenre(mbJson, b); } catch (_) { continue; }
+      await admin.from("rf_bands").update({ genre: g || "" }).eq("id", b.id);
+      if (g) genres++;
+    }
+
     const added = list.filter((b) => !bySlug.has(b.slug)).map((b) => b.name);
     await admin.from("rf_import_log").insert({ ok: true, bands: list.length, message: added.length ? "Nye: " + added.join(", ") : null });
-    return json({ ok: true, bands: list.length, added, cancelled: gone, details: details.size });
+    return json({ ok: true, bands: list.length, added, cancelled: gone, details: details.size, genres, genresLeft: Math.max(0, (noGenre || []).length - genres) });
   } catch (e) {
     await admin.from("rf_import_log").insert({ ok: false, message: String(e.message || e).slice(0, 500) });
     return json({ ok: false, error: String(e.message || e) }, 500);
