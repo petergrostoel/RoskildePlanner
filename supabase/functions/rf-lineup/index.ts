@@ -5,7 +5,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const BASE = "https://www.roskilde-festival.dk";
 const LIST = BASE + "/program";
-const MIN_GAP_MIN = 20;          // højst én hentning pr. 20 min (med "force": 2 min)
+const MIN_GAP_MIN = 20;          // højst én hentning pr. 20 min (med "force": 1 min)
 const UA = "Mozilla/5.0 (RoskildePlanner; privat planlægningsapp for to personer)";
 const WEEKDAYS = { Sunday: 0, Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6 };
 const cors = {
@@ -110,8 +110,9 @@ async function handler(req) {
 
   const body = await req.json().catch(() => ({}));
   const year = Number(body.year) || new Date().getUTCFullYear();
-  const { data: last } = await admin.from("rf_import_log").select("ran_at").order("ran_at", { ascending: false }).limit(1).maybeSingle();
-  const gap = (body.force ? 2 : MIN_GAP_MIN) * 60e3;
+  // Kun vellykkede hentninger tæller; en fejl må gerne prøves igen med det samme.
+  const { data: last } = await admin.from("rf_import_log").select("ran_at").eq("ok", true).order("ran_at", { ascending: false }).limit(1).maybeSingle();
+  const gap = (body.force ? 1 : MIN_GAP_MIN) * 60e3;
   if (last && Date.now() - Date.parse(last.ran_at) < gap) return json({ skipped: true, last: last.ran_at });
 
   try {

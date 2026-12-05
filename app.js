@@ -97,7 +97,7 @@
   function saveCache() {
     store.set(cacheKey(), {
       me: S.me, partner: S.partner, code: S.code, bands: S.bands, ratings: S.ratings, rules: S.rules, checkins: S.checkins,
-      choices: S.choices, rejected: [...S.rejected], events: S.events, syncedAt: S.syncedAt,
+      choices: S.choices, rejected: [...S.rejected], events: S.events, syncedAt: S.syncedAt, lineupLog: S.lineupLog,
     });
   }
   function loadCache() {
@@ -170,6 +170,8 @@
       S.choices = byUser(cho.data, (o, r) => (o[r.band_id] = r.choice));
       S.rejected = new Set(rej.data.map((r) => r.band_id));
       S.events = ev.data;
+      const lg = await sb.from("rf_import_log").select("ran_at, ok, bands, message").order("ran_at", { ascending: false }).limit(1).maybeSingle();
+      S.lineupLog = lg.error ? { ok: false, message: "Lineup-tabellen mangler: kør 20261205150000_lineup.sql" } : lg.data;
       applyQueueLocally();
       markNew();
       S.syncedAt = Date.now(); S.online = true;
@@ -505,6 +507,7 @@
       <span class="muted small">Spotify-playliste med top 3 pr. band kommer, når Spotify-login er sat op.</span></div>`;
     out += `<div class="panel"><span class="kicker">Opdateringer</span>
       <span class="muted">${S.syncedAt ? `Sidst hentet ${new Date(S.syncedAt).toLocaleString("da-DK", { timeZone: TZ, dateStyle: "short", timeStyle: "short" })}.` : "Ikke hentet endnu."} Appen virker uden net; tryk her, når du har dækning, for at få aflysninger og ændringer.</span>
+      ${year() === CFG.demoYear ? `<span class="notice error">Testdata er slået til, så du ser den fiktive festival. Slå det fra under kontoen (tapen øverst) for at se det rigtige lineup.</span>` : S.lineupLog ? `<span class="muted small">Festivalens program tjekket ${new Date(S.lineupLog.ran_at || Date.now()).toLocaleString("da-DK", { timeZone: TZ, dateStyle: "short", timeStyle: "short" })}: ${S.lineupLog.ok ? `${S.lineupLog.bands} navne` : "fejl – " + esc(S.lineupLog.message || "")}</span>` : `<span class="muted small">Festivalens program er ikke tjekket endnu.</span>`}
       <button type="button" class="key primary wide" data-act="refresh">Hent opdateringer</button>
       ${"Notification" in window && Notification.permission !== "granted" ? `<button type="button" class="key wide" data-act="notif">Slå påmindelser til</button><span class="muted small">Påmindelser virker, mens appen er åben (på iPhone: føj appen til hjemmeskærmen først).</span>` : ""}
     </div>`;
@@ -655,7 +658,7 @@
       case "checkin": write({ t: "rf_checkins", k: "up", on: "user_id,band_id", row: { user_id: me, band_id: id, checked_in: v === "1", at: new Date().toISOString() } }); render(); break;
       case "addevent": eventSheet(); break;
       case "delevent": write({ t: "rf_events", k: "del", match: { id }, row: { id } }); render(); break;
-      case "refresh": { await checkLineup(true); const r = await fetchAll(); bump(); render(); toast(r === "ok" ? "Opdateret." : "Ingen forbindelse. Du ser de gemte data.", r !== "ok"); break; }
+      case "refresh": { await checkLineup(true); const r = await fetchAll(); bump(); render(); if (r !== "ok") toast("Ingen forbindelse. Du ser de gemte data.", true); break; }
       case "notif": if ("Notification" in window) { await Notification.requestPermission(); render(); } break;
       case "savetest": {
         const demo = $("#demo").checked, fake = $("#fake-now").value;
@@ -703,12 +706,19 @@
 
   // Henter lineup fra roskilde-festival.dk via Supabase-funktionen rf-lineup.
   async function checkLineup(force) {
-    if (year() === CFG.demoYear || !navigator.onLine) return null;
+    if (year() === CFG.demoYear) { if (force) toast("Testdata er slået til – slå det fra under kontoen for at se det rigtige lineup.", true); return null; }
+    if (!navigator.onLine) return null;
     store.set("rf-lineup-check", Date.now());
     S.syncing = true; syncLabel();
     try {
       const { data, error } = await sb.functions.invoke("rf-lineup", { body: { year: year(), force } });
-      if (error) { console.warn("Lineup", error); if (force) toast("Kunne ikke hente lineup fra festivalen lige nu.", true); return null; }
+      if (error) {
+        let why = error.message || String(error);
+        try { const b = await error.context.json(); why = b.error || why; } catch (_) { /* */ }
+        console.warn("Lineup", why); if (force) toast("Kunne ikke hente lineup: " + why, true); return null;
+      }
+      if (force && data && data.skipped) toast("Festivalens program blev tjekket for under et minut siden.");
+      if (force && data && data.ok && !(data.added || []).length) toast(`Festivalens program tjekket: ${data.bands} navne.`);
       if (data && data.added && data.added.length) toast(`${data.added.length} nye navne: ${data.added.slice(0, 4).join(", ")}${data.added.length > 4 ? " …" : ""}`);
       return data;
     } catch (e) { return null; } finally { S.syncing = false; syncLabel(); }
