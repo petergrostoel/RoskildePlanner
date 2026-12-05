@@ -9,7 +9,7 @@
   });
   const $ = (s, el = document) => el.querySelector(s);
   const TZ = "Europe/Copenhagen";
-  const VERSION = 7; // tæl op ved hver udgivelse (også ?v= i index.html og CACHE i sw.js)
+  const VERSION = 8; // tæl op ved hver udgivelse (også ?v= i index.html og CACHE i sw.js)
 
   // ---------------------------------------------------------------- små hjælpere
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -217,6 +217,7 @@
   let ver = 0; const memo = new Map();
   const bump = () => { ver++; memo.clear(); };
   const bandById = (id) => S.bands.find((b) => b.id === id);
+  const unrated = () => S.bands.filter((b) => !b.cancelled && !(S.ratings[S.user.id] || {})[b.id]).length;
   const myScore = (id) => (S.ratings[S.user.id] || {})[id];
   const theirScore = (id) => S.partner && (S.ratings[S.partner.user_id] || {})[id];
   const pName = () => (S.partner ? S.partner.display_name : "Partner");
@@ -593,7 +594,7 @@
     $("#side-label").textContent = tab[3];
     $("#account-btn").textContent = (mName() + (S.partner ? " + " + pName() : "")).toUpperCase();
     const nav = $("#nav"); nav.hidden = false;
-    nav.innerHTML = TABS.map(([k, sym, l]) => `<button type="button" class="key${S.tab === k ? " on" : ""}" data-act="tab" data-v="${k}"><span class="sym">${sym}</span>${l}${k === "bands" && S.newIds.length ? `<span class="badge">${S.newIds.length}</span>` : ""}</button>`).join("");
+    nav.innerHTML = TABS.map(([k, sym, l]) => `<button type="button" class="key${S.tab === k ? " on" : ""}" data-act="tab" data-v="${k}"><span class="sym">${sym}</span>${l}${k === "bands" && unrated() ? `<span class="badge">${unrated()}</span>` : ""}</button>`).join("");
     const y = window.scrollY, active = document.activeElement && document.activeElement.id;
     const main = $("#main");
     main.innerHTML = { bands: viewBands, together: viewTogether, plan: viewPlan, festival: viewFestival }[tab[0]]();
@@ -632,6 +633,8 @@
         // Opdater tasterne på stedet (uden at hoppe i listen)
         document.querySelectorAll(`.scorekeys .key[data-id="${id}"]`).forEach((k) => { const on = myScore(id) === +k.dataset.v; k.classList.toggle("on", on); k.setAttribute("aria-pressed", on); });
         const lcd = $("#main .lcd .mid");
+        const badge = $('#nav [data-v="bands"] .badge'), n = unrated();
+        if (badge && n) badge.textContent = n; else if (badge) badge.remove(); else if (n) $('#nav [data-v="bands"]').insertAdjacentHTML("beforeend", `<span class="badge">${n}</span>`);
         if (lcd && S.tab === "bands") lcd.textContent = `${S.bands.filter((b) => myScore(b.id)).length} AF ${S.bands.length} SCORET`;
         break;
       }
