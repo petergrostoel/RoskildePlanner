@@ -98,10 +98,15 @@ const MB = "https://musicbrainz.org/ws/2";
 const MB_UA = "RoskildePlanner/1.0 ( https://github.com/petergrostoel/RoskildePlanner )";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const norm = (s) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+// null = findes ikke; "travl" kastes som fejl, så bandet prøves igen næste gang.
 export async function mbJson(url) {
-  await sleep(1100); // MusicBrainz tillader ca. ét kald i sekundet
-  const r = await fetch(url, { headers: { "User-Agent": MB_UA, Accept: "application/json" } });
-  return r.ok ? r.json() : null;
+  for (let i = 0; i < 4; i++) {
+    await sleep(1100 + i * 2000); // MusicBrainz tillader ca. ét kald i sekundet
+    const r = await fetch(url, { headers: { "User-Agent": MB_UA, Accept: "application/json" } });
+    if (r.status === 503 || r.status === 429) continue;
+    return r.ok ? r.json() : null;
+  }
+  throw new Error("MusicBrainz er optaget");
 }
 // Finder kunstneren via Spotify-linket (sikrest) eller navn + land, og returnerer de 2 mest brugte genrer.
 export async function findGenre(getJson, b) {
@@ -184,8 +189,8 @@ async function handler(req) {
     const gone = [...bySlug.keys()].filter((s) => !list.some((b) => b.slug === s) && !bySlug.get(s).cancelled);
     if (gone.length) await admin.from("rf_bands").update({ cancelled: true, updated_at: now }).eq("year", year).in("slug", gone);
 
-    // Genre: højst 20 bands pr. kørsel (MusicBrainz er langsom med vilje). '' = ikke fundet, prøv ikke igen.
-    const { data: noGenre } = await admin.from("rf_bands").select("id, name, country, spotify_url").eq("year", year).is("genre", null).limit(20);
+    // Genre: højst 15 bands pr. kørsel (MusicBrainz er langsom med vilje). '' = ikke fundet, prøv ikke igen.
+    const { data: noGenre } = await admin.from("rf_bands").select("id, name, country, spotify_url").eq("year", year).is("genre", null).limit(15);
     let genres = 0;
     for (const b of noGenre || []) {
       let g = null;
