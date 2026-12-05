@@ -270,7 +270,10 @@
   const spotify = (b) => b.spotify_url || `https://open.spotify.com/search/${encodeURIComponent(b.name)}`;
   const youtube = (b) => b.youtube_url || `https://www.youtube.com/results?search_query=${encodeURIComponent(b.name + " live")}`;
   function when(b) {
-    if (!b.starts_at || !b.stage) return `<span class="when unknown">Spilleplan ikke ude endnu</span>`;
+    if (!b.starts_at || !b.stage) {
+      if (!b.play_date) return `<span class="when unknown">Dag ikke annonceret endnu</span>`;
+      return `<span class="when">${b.cancelled ? "<b>AFLYST</b> · " : ""}${dayLabel(b.play_date)} · ${b.stage ? esc(b.stage) : "scene ikke ude"} <span class="unknown">· tidspunkt kommer</span></span>`;
+    }
     const s = Date.parse(b.starts_at), e = b.ends_at ? Date.parse(b.ends_at) : null;
     return `<span class="when">${b.cancelled ? "<b>AFLYST</b> · " : ""}${dayLabel(dayKey(s))} ${hm(minsOf(s))}${e ? "–" + hm(minsOf(e)) : ""} · ${esc(b.stage)}</span>`;
   }
@@ -319,8 +322,10 @@
   function bandSheet(id) {
     const b = bandById(id); if (!b) return;
     openSheet(`
+      ${b.image_url ? `<img src="${esc(b.image_url)}" alt="" onerror="this.remove()" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px">` : ""}
       <div class="jcard t2">
         <span class="name">${esc(b.name)}</span>
+        ${b.info ? `<span style="font-size:14px">${esc(b.info)}</span>` : ""}
         <span class="meta">${esc([country(b.country), b.genre].filter(Boolean).join(" · "))}</span>
         ${when(b)}
       </div>
@@ -650,7 +655,7 @@
       case "checkin": write({ t: "rf_checkins", k: "up", on: "user_id,band_id", row: { user_id: me, band_id: id, checked_in: v === "1", at: new Date().toISOString() } }); render(); break;
       case "addevent": eventSheet(); break;
       case "delevent": write({ t: "rf_events", k: "del", match: { id }, row: { id } }); render(); break;
-      case "refresh": { const r = await fetchAll(); bump(); render(); toast(r === "ok" ? "Opdateret." : "Ingen forbindelse. Du ser de gemte data.", r !== "ok"); break; }
+      case "refresh": { await checkLineup(true); const r = await fetchAll(); bump(); render(); toast(r === "ok" ? "Opdateret." : "Ingen forbindelse. Du ser de gemte data.", r !== "ok"); break; }
       case "notif": if ("Notification" in window) { await Notification.requestPermission(); render(); } break;
       case "savetest": {
         const demo = $("#demo").checked, fake = $("#fake-now").value;
@@ -696,6 +701,19 @@
     if (S.tab === "festival" && $("#sheet").hidden) render();
   }
 
+  // Henter lineup fra roskilde-festival.dk via Supabase-funktionen rf-lineup.
+  async function checkLineup(force) {
+    if (year() === CFG.demoYear || !navigator.onLine) return null;
+    store.set("rf-lineup-check", Date.now());
+    S.syncing = true; syncLabel();
+    try {
+      const { data, error } = await sb.functions.invoke("rf-lineup", { body: { year: year(), force } });
+      if (error) { console.warn("Lineup", error); if (force) toast("Kunne ikke hente lineup fra festivalen lige nu.", true); return null; }
+      if (data && data.added && data.added.length) toast(`${data.added.length} nye navne: ${data.added.slice(0, 4).join(", ")}${data.added.length > 4 ? " …" : ""}`);
+      return data;
+    } catch (e) { return null; } finally { S.syncing = false; syncLabel(); }
+  }
+
   // ---------------------------------------------------------------- opstart og login
   async function enterApp() {
     $("#auth-view").hidden = true; $("#app-view").hidden = false;
@@ -709,6 +727,11 @@
     if (!S.me) { $("#main").innerHTML = `<div class="empty">Ingen forbindelse, og intet gemt på telefonen endnu. Prøv igen, når du har net.</div><button type="button" class="key wide" data-act="refresh">Prøv igen</button>`; return; }
     S.started = true;
     render();
+    // Spørg festivalens hjemmeside om nye navne og datoer (højst hvert 20. minut).
+    if (r === "ok" && Date.now() - store.get("rf-lineup-check", 0) > 20 * 60e3) {
+      const res = await checkLineup(false);
+      if (res && res.ok && !res.skipped) { await fetchAll(); bump(); render(); }
+    }
   }
   function showAuth() {
     S.user = null; S.me = null; S.partner = null; S.started = false;

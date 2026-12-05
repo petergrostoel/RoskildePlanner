@@ -19,7 +19,13 @@ Virker på telefonen som en app (føj til hjemmeskærm) og offline på festivale
    `https://petergrostoel.github.io/RoskildePlanner/`.
 4. **Hosting:** GitHub → Settings → Pages → Source: *Deploy from a branch*, Branch: `main`, mappe `/ (root)`.
    Appen ligger så på https://petergrostoel.github.io/RoskildePlanner/
-5. **Par:** Peter og Ditte logger ind hver for sig. Den første trykker "Opret par" og giver koden til den anden.
+5. **Lineup fra festivalen:** kør `supabase/migrations/20261205150000_lineup.sql` i SQL Editor. Gå så til
+   Edge Functions → Deploy a new function → Via Editor, kald den `rf-lineup`, indsæt hele
+   `supabase/functions/rf-lineup/index.ts` og tryk Deploy. Under funktionens Details: slå
+   "Verify JWT with legacy secret" fra (funktionen tjekker selv, at man er logget ind).
+   Appen henter derefter nye navne, datoer, scener og senere tidspunkter, når den åbnes (højst hvert 20. minut),
+   og når man trykker "Hent opdateringer".
+6. **Par:** Peter og Ditte logger ind hver for sig. Den første trykker "Opret par" og giver koden til den anden.
 
 ## Filer
 
@@ -32,11 +38,12 @@ Virker på telefonen som en app (føj til hjemmeskærm) og offline på festivale
 | `config.js` | Supabase-adresse og den offentlige nøgle (aldrig secret/service_role) |
 | `sw.js` | Gør appen tilgængelig offline |
 | `supabase/` | Databaseopsætning og testdata |
-| `.github/workflows/` | Henter festivalens lineup-sider |
+| `supabase/functions/rf-lineup/` | Henter lineup fra roskilde-festival.dk (test: `node test/lineup.test.mjs`) |
+| `.github/workflows/` | Gemmer festivalens sider i `snapshots/` til test (kør manuelt) |
 
 ## Mangler endnu
 
-- Import af det rigtige lineup fra roskilde-festival.dk (siderne hentes nu af en GitHub Action; importen skrives, når vi har set dem).
+- Genre: festivalens sider har ingen genre; i stedet vises festivalens korte beskrivelse.
 - Spotify-playliste efter festivalen (kræver en Spotify-app og login).
 - Festivalens officielle kort med din position (kræver kortet/tilladelse fra festivalen).
 - Påmindelser når appen er lukket (kræver en lille server; i dag virker de, mens appen er åben).
