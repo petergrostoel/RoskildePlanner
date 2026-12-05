@@ -19,3 +19,7 @@ drop policy if exists "rf: læs importlog" on public.rf_import_log;
 create policy "rf: læs importlog" on public.rf_import_log for select to authenticated using (true);
 grant select on public.rf_import_log to authenticated;
 revoke all on public.rf_import_log from anon;
+
+-- Lineup-funktionen (service role) skal kunne skrive bands og log.
+grant select, insert, update, delete on public.rf_bands, public.rf_import_log to service_role;
+grant usage, select on sequence public.rf_import_log_id_seq to service_role;
