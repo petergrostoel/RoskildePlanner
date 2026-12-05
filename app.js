@@ -719,6 +719,7 @@
     if (/already registered/i.test(m)) return "Der findes allerede en konto med den e-mail. Log ind i stedet.";
     if (/Email not confirmed/i.test(m)) return "Bekræft din e-mail først (se din indbakke).";
     if (/Password should/i.test(m)) return "Adgangskoden skal være mindst 8 tegn.";
+    if (/Signups not allowed/i.test(m)) return "Nye konti er slået fra i databasen. Bed Peter oprette din konto i Supabase (Authentication → Users → Add user).";
     if (/fetch|network/i.test(m)) return "Ingen forbindelse.";
     return m;
   }
