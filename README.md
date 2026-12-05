@@ -13,19 +13,17 @@ Virker på telefonen som en app (føj til hjemmeskærm) og offline på festivale
 1. **Database:** åbn Supabase (vin-projektet) → SQL Editor → New query. Indsæt hele
    `supabase/migrations/20261205130000_roskilde.sql` og tryk Run. Tabellerne hedder alle `rf_…`
    og rører ikke vin-appens data.
-2. **Testdata (valgfrit):** kør `supabase/seed_demo.sql` på samme måde. Slå derefter
-   "Brug testdata" til under kontoen i appen (tryk på tapen øverst).
-3. **Login-link:** Supabase → Authentication → URL Configuration → Redirect URLs: tilføj
+2. **Login-link:** Supabase → Authentication → URL Configuration → Redirect URLs: tilføj
    `https://petergrostoel.github.io/RoskildePlanner/`.
-4. **Hosting:** GitHub → Settings → Pages → Source: *Deploy from a branch*, Branch: `main`, mappe `/ (root)`.
+3. **Hosting:** GitHub → Settings → Pages → Source: *Deploy from a branch*, Branch: `main`, mappe `/ (root)`.
    Appen ligger så på https://petergrostoel.github.io/RoskildePlanner/
-5. **Lineup fra festivalen:** kør `supabase/migrations/20261205150000_lineup.sql` i SQL Editor. Gå så til
+4. **Lineup fra festivalen:** kør `supabase/migrations/20261205150000_lineup.sql` i SQL Editor. Gå så til
    Edge Functions → Deploy a new function → Via Editor, kald den `rf-lineup`, indsæt hele
    `supabase/functions/rf-lineup/index.ts` og tryk Deploy. Under funktionens Details: slå
    "Verify JWT with legacy secret" fra (funktionen tjekker selv, at man er logget ind).
    Appen henter derefter nye navne, datoer, scener og senere tidspunkter, når den åbnes (højst hvert 20. minut),
    og når man trykker "Hent opdateringer".
-6. **Par:** Peter og Ditte logger ind hver for sig. Den første trykker "Opret par" og giver koden til den anden.
+5. **Par:** Peter og Ditte logger ind hver for sig. Den første trykker "Opret par" og giver koden til den anden.
 
 ## Filer
 
@@ -37,7 +35,7 @@ Virker på telefonen som en app (føj til hjemmeskærm) og offline på festivale
 | `stages.js` | Scener og gåtid mellem dem |
 | `config.js` | Supabase-adresse og den offentlige nøgle (aldrig secret/service_role) |
 | `sw.js` | Gør appen tilgængelig offline |
-| `supabase/` | Databaseopsætning og testdata |
+| `supabase/` | Databaseopsætning og lineup-funktion |
 | `supabase/functions/rf-lineup/` | Henter lineup fra roskilde-festival.dk (test: `node test/lineup.test.mjs`) |
 | `.github/workflows/` | Gemmer festivalens sider i `snapshots/` til test (kør manuelt) |
 

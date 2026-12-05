@@ -1,5 +1,5 @@
 // Service worker: appen virker offline. Netværk først, ellers den gemte kopi.
-const CACHE = "rf-v4";
+const CACHE = "rf-v5";
 const FILES = [
   "./", "index.html", "manifest.json",
   "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png",

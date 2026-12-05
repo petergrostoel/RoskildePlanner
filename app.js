@@ -9,7 +9,7 @@
   });
   const $ = (s, el = document) => el.querySelector(s);
   const TZ = "Europe/Copenhagen";
-  const VERSION = 4; // tæl op ved hver udgivelse (også ?v= i index.html og CACHE i sw.js)
+  const VERSION = 5; // tæl op ved hver udgivelse (også ?v= i index.html og CACHE i sw.js)
 
   // ---------------------------------------------------------------- små hjælpere
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -77,11 +77,8 @@
   const hm = (mins) => { const x = ((Math.round(mins) % 1440) + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, "0") + ":" + String(x % 60).padStart(2, "0"); };
   const DAYS = ["Søn", "Man", "Tir", "Ons", "Tor", "Fre", "Lør"];
   const dayLabel = (key) => { const d = new Date(key + "T12:00:00Z"); return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}`; };
-  // Testtid ("ÅÅÅÅ-MM-DDTTT:MM" fra kontoen) læses som dansk tid.
-  const now = () => {
-    const t = store.get("rf-now", null), m = t && /^(\d{4}-\d\d-\d\d)T(\d\d):(\d\d)/.exec(t);
-    return m ? cphToUtc(m[1], +m[2], +m[3]) : Date.now();
-  };
+  const now = () => Date.now();
+  store.del("rf-demo"); store.del("rf-now"); // rester fra den tidligere testindstilling
 
   // ---------------------------------------------------------------- tilstand
   const S = {
@@ -90,7 +87,7 @@
     bands: [], ratings: {}, rules: {}, checkins: {}, choices: {}, rejected: new Set(), events: [],
     syncedAt: null, online: navigator.onLine, syncing: false, newIds: [],
   };
-  const year = () => (store.get("rf-demo", false) ? CFG.demoYear : CFG.year);
+  const year = () => CFG.year;
   const cacheKey = () => `rf-cache-${S.user.id}-${year()}`;
   const queueKey = () => `rf-queue-${S.user.id}`;
   const seenKey = () => `rf-seen-${S.user.id}-${year()}`;
@@ -316,7 +313,7 @@
       <input type="search" id="q" placeholder="SØG BAND, GENRE, LAND" value="${esc(S.q)}" autocomplete="off">
       <div class="row-wrap">${filters.map(([k, l]) => `<button type="button" class="key${S.filter === k ? " on" : ""}" data-act="filter" data-v="${k}">${l}${k === "new" && S.newIds.length ? ` (${S.newIds.length})` : ""}</button>`).join("")}</div>
       ${S.filter === "new" && S.newIds.length ? `<button type="button" class="ghost" data-act="seen">Markér alle som set</button>` : ""}
-      ${!S.bands.length ? `<div class="empty">Ingen bands for ${year()} endnu.<br>Lineup hentes fra roskilde-festival.dk, når importen kører.<br><br>Vil du prøve appen af, så slå testdata til under kontoen (tapen øverst).</div>` : ""}
+      ${!S.bands.length ? `<div class="empty">Ingen bands for ${year()} endnu.<br>Lineup hentes fra roskilde-festival.dk.<br><br>Tryk "Hent opdateringer" under Festival.</div>` : ""}
       ${S.bands.length && !list.length ? `<div class="empty">Ingen bands her.</div>` : ""}
       ${list.slice(0, S.shown).map(bandCard).join("")}
       ${more ? `<button type="button" class="key wide" data-act="more">Vis flere (${list.length - S.shown})</button>` : ""}`;
@@ -508,7 +505,7 @@
       <span class="muted small">Spotify-playliste med top 3 pr. band kommer, når Spotify-login er sat op.</span></div>`;
     out += `<div class="panel"><span class="kicker">Opdateringer</span>
       <span class="muted">${S.syncedAt ? `Sidst hentet ${new Date(S.syncedAt).toLocaleString("da-DK", { timeZone: TZ, dateStyle: "short", timeStyle: "short" })}.` : "Ikke hentet endnu."} Appen virker uden net; tryk her, når du har dækning, for at få aflysninger og ændringer.</span>
-      ${year() === CFG.demoYear ? `<span class="notice error">Testdata er slået til, så du ser den fiktive festival. Slå det fra under kontoen (tapen øverst) for at se det rigtige lineup.</span>` : S.lineupLog ? `<span class="muted small">Festivalens program tjekket ${new Date(S.lineupLog.ran_at || Date.now()).toLocaleString("da-DK", { timeZone: TZ, dateStyle: "short", timeStyle: "short" })}: ${S.lineupLog.ok ? `${S.lineupLog.bands} navne` : "fejl – " + esc(S.lineupLog.message || "")}</span>` : `<span class="muted small">Festivalens program er ikke tjekket endnu.</span>`}
+      ${S.lineupLog ? `<span class="muted small">Festivalens program tjekket ${new Date(S.lineupLog.ran_at || Date.now()).toLocaleString("da-DK", { timeZone: TZ, dateStyle: "short", timeStyle: "short" })}: ${S.lineupLog.ok ? `${S.lineupLog.bands} navne` : "fejl – " + esc(S.lineupLog.message || "")}</span>` : `<span class="muted small">Festivalens program er ikke tjekket endnu.</span>`}
       <button type="button" class="key primary wide" data-act="refresh">Hent opdateringer</button>
       ${"Notification" in window && Notification.permission !== "granted" ? `<button type="button" class="key wide" data-act="notif">Slå påmindelser til</button><span class="muted small">Påmindelser virker, mens appen er åben (på iPhone: føj appen til hjemmeskærmen først).</span>` : ""}
     </div>`;
@@ -546,15 +543,10 @@
 
   // ---------------------------------------------------------------- konto
   function accountSheet() {
-    const t = store.get("rf-now", null);
     openSheet(`<h2>Konto</h2>
       <div class="panel"><span>Logget ind som <b>${esc(mName())}</b> <span class="muted">(${esc(S.user.email)})</span></span>
         ${S.partner ? `<span>Parret med <b style="color:var(--partner)">${esc(pName())}</b></span>` : pairInfo()}
         ${S.code && S.partner ? `<span class="muted small">Parkode: ${esc(S.code)}</span>` : ""}</div>
-      <div class="panel"><span class="kicker">Test</span>
-        <label class="row-wrap"><input id="demo" type="checkbox" ${store.get("rf-demo", false) ? "checked" : ""} style="width:22px;height:22px"> Brug testdata (fiktiv festival ${CFG.demoYear})</label>
-        <label class="field">Lad som om klokken er<input id="fake-now" type="datetime-local" value="${t ? esc(t) : ""}"></label>
-        <div class="row-wrap"><button type="button" class="key" data-act="savetest">Gem test</button><button type="button" class="key" data-act="cleartest">Brug rigtig tid</button></div></div>
       <div class="panel"><span class="kicker">Data på telefonen</span>
         <span class="muted small">${store.get(queueKey(), []).length} ændringer venter på at blive sendt.</span>
         <button type="button" class="key" data-act="resetcache">Hent alt forfra</button></div>
@@ -613,7 +605,7 @@
     const n = S.user ? store.get(queueKey(), []).length : 0;
     $("#cassette").classList.toggle("syncing", S.syncing);
     const at = S.syncedAt ? new Date(S.syncedAt).toLocaleTimeString("da-DK", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }) : "–";
-    el.textContent = (S.syncing ? "Henter…" : S.online ? `Synk ${at}` : `Offline · data fra ${at}`) + (n ? ` · ${n} venter` : "") + (year() === CFG.demoYear ? " · TESTDATA" : "") + (store.get("rf-now", null) ? " · TESTTID" : "");
+    el.textContent = (S.syncing ? "Henter…" : S.online ? `Synk ${at}` : `Offline · data fra ${at}`) + (n ? ` · ${n} venter` : "");
   }
   function toast(text, bad) {
     const n = document.createElement("p");
@@ -662,15 +654,6 @@
       case "delevent": write({ t: "rf_events", k: "del", match: { id }, row: { id } }); render(); break;
       case "refresh": { await checkLineup(true); const r = await fetchAll(); bump(); render(); if (r !== "ok") toast("Ingen forbindelse. Du ser de gemte data.", true); break; }
       case "notif": if ("Notification" in window) { await Notification.requestPermission(); render(); } break;
-      case "savetest": {
-        const demo = $("#demo").checked, fake = $("#fake-now").value;
-        const changed = demo !== store.get("rf-demo", false);
-        store.set("rf-demo", demo); fake ? store.set("rf-now", fake) : store.del("rf-now");
-        closeSheet();
-        if (changed) { S.day = null; await enterApp(); } else { bump(); render(); }
-        break;
-      }
-      case "cleartest": store.del("rf-now"); store.set("rf-demo", false); closeSheet(); S.day = null; await enterApp(); break;
       case "resetcache": store.del(cacheKey()); closeSheet(); await enterApp(); break;
       case "logout": closeSheet(); await sb.auth.signOut(); break;
       case "create": case "join": await pair(a); break;
@@ -708,7 +691,6 @@
 
   // Henter lineup fra roskilde-festival.dk via Supabase-funktionen rf-lineup.
   async function checkLineup(force) {
-    if (year() === CFG.demoYear) { if (force) toast("Testdata er slået til – slå det fra under kontoen for at se det rigtige lineup.", true); return null; }
     if (!navigator.onLine) return null;
     store.set("rf-lineup-check", Date.now());
     S.syncing = true; syncLabel();

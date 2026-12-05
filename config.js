@@ -5,5 +5,4 @@ window.RF_CONFIG = {
   supabaseUrl: "https://jwbboozqhnampioqacsr.supabase.co",
   supabaseKey: "sb_publishable_PGzcBUI17eH4tnSUgUl0Ww_UqQnKEPD",
   year: 2027,
-  demoYear: 2099, // testdata (supabase/seed_demo.sql)
 };
