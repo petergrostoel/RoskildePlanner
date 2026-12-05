@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Roskilde Planner</title>
+  <meta name="theme-color" content="#2C2B29">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Roskilde">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=VT323&family=Oswald:wght@500;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Login -->
+  <section id="auth-view" class="auth" hidden>
+    <div class="panel">
+      <div class="label"><div class="stripes"></div><div class="row"><span class="side">ROSKILDE PLANNER</span></div></div>
+      <p class="muted">Log ind med samme konto som i vin-appen, eller opret en ny.</p>
+      <form id="auth-form" class="panel" style="background:none;border:none;box-shadow:none;padding:0">
+        <label class="field">E-mail<input name="email" type="email" required autocomplete="username" inputmode="email"></label>
+        <label class="field">Adgangskode<input name="password" type="password" required minlength="8" autocomplete="current-password"></label>
+        <div class="row-wrap">
+          <button type="submit" class="key primary" data-mode="signin">Log ind</button>
+          <button type="submit" class="key" data-mode="signup">Opret konto</button>
+        </div>
+        <p id="auth-msg" class="notice" hidden></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- Appen -->
+  <div id="app-view" class="app" hidden>
+    <header class="deck">
+      <div class="cassette" id="cassette">
+        <span class="screw tl"></span><span class="screw tr"></span><span class="screw bl"></span><span class="screw br"></span>
+        <div class="label">
+          <div class="stripes"></div>
+          <div class="row">
+            <div class="grow">
+              <div class="side" id="side-label">SIDE A · BANDS</div>
+              <div class="sub" id="sync-label"></div>
+            </div>
+            <div class="window"><span class="reel"></span><span class="tape"></span><span class="reel"></span></div>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="tapestrip" id="account-btn" aria-label="Konto og indstillinger"></button>
+    </header>
+    <main id="main"></main>
+    <nav class="transport" id="nav"></nav>
+  </div>
+
+  <div id="sheet" class="sheet-bg" hidden><div class="sheet" id="sheet-body"></div></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+  <script src="config.js"></script>
+  <script src="stages.js"></script>
+  <script src="planner.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
