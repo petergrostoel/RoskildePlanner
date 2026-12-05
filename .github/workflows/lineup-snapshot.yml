@@ -18,7 +18,9 @@ jobs:
           mkdir -p snapshots
           UA="Mozilla/5.0 (RoskildePlanner; privat planlægningsapp)"
           for url in \
-            "https://www.roskilde-festival.dk/da/line-up" \
+            "https://www.roskilde-festival.dk/program" \
+            "https://www.roskilde-festival.dk/en/line-up/music/billie-eilish" \
+            "https://www.roskilde-festival.dk/en/line-up/music/adela" \
             "https://www.roskilde-festival.dk/en/line-up" \
             "https://www.roskilde-festival.dk/da/" \
             "https://www.roskilde-festival.dk/sitemap.xml" ; do
