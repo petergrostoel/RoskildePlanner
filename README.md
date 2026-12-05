@@ -16,9 +16,9 @@ Virker på telefonen som en app (føj til hjemmeskærm) og offline på festivale
 2. **Testdata (valgfrit):** kør `supabase/seed_demo.sql` på samme måde. Slå derefter
    "Brug testdata" til under kontoen i appen (tryk på tapen øverst).
 3. **Login-link:** Supabase → Authentication → URL Configuration → Redirect URLs: tilføj
-   `https://petergrostoel.github.io/roskildeplanner/`.
+   `https://petergrostoel.github.io/RoskildePlanner/`.
 4. **Hosting:** GitHub → Settings → Pages → Source: *Deploy from a branch*, Branch: `main`, mappe `/ (root)`.
-   Appen ligger så på https://petergrostoel.github.io/roskildeplanner/
+   Appen ligger så på https://petergrostoel.github.io/RoskildePlanner/
 5. **Par:** Peter og Ditte logger ind hver for sig. Den første trykker "Opret par" og giver koden til den anden.
 
 ## Filer
