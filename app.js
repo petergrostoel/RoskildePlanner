@@ -9,7 +9,7 @@
   });
   const $ = (s, el = document) => el.querySelector(s);
   const TZ = "Europe/Copenhagen";
-  const VERSION = 8; // tæl op ved hver udgivelse (også ?v= i index.html og CACHE i sw.js)
+  const VERSION = 9; // tæl op ved hver udgivelse (også ?v= i index.html og CACHE i sw.js)
 
   // ---------------------------------------------------------------- små hjælpere
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -279,11 +279,29 @@
     return `<span class="when">${b.cancelled ? "<b>AFLYST</b> · " : ""}${dayLabel(dayKey(s))} ${hm(minsOf(s))}${e ? "–" + hm(minsOf(e)) : ""} · ${esc(b.stage)}</span>`;
   }
   const tilt = (i) => "t" + ((i % 4) + 1);
+  // Små ting på kortene. Samme band får altid den samme ting; omkring hvert ottende kort er tomt.
+  const DECO = {
+    ring: `<svg width="58" height="58" viewBox="0 0 58 58"><circle cx="29" cy="29" r="24" fill="none" stroke="#8B5A2B" stroke-width="3.5" stroke-dasharray="120 8 14 9" opacity=".55"/><circle cx="29" cy="29" r="22" fill="none" stroke="#6E4520" stroke-width="1" opacity=".35"/></svg>`,
+    clip: `<svg width="18" height="50" viewBox="0 0 18 50"><path d="M5 12 V40 a4 4 0 0 0 8 0 V8 a6 6 0 0 0 -12 0 V42 a8 8 0 0 0 16 0 V14" fill="none" stroke="#9AA3AB" stroke-width="2" stroke-linecap="round"/><path d="M5 12 V40 a4 4 0 0 0 8 0" fill="none" stroke="#E8EDF0" stroke-width=".7"/></svg>`,
+    eraser: `<svg width="46" height="22" viewBox="0 0 46 22"><rect x="0" y="0" width="46" height="22" rx="3" fill="#F2A7B5"/><rect x="0" y="0" width="46" height="22" rx="3" fill="url(#rfEr)"/><rect x="26" y="0" width="12" height="22" fill="#3C67B0"/><rect x="2" y="2" width="20" height="3" rx="1.5" fill="#fff" opacity=".45"/><defs><linearGradient id="rfEr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient></defs></svg>`,
+    sharpener: `<svg width="30" height="22" viewBox="0 0 30 22"><defs><linearGradient id="rfMe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E4E7EA"/><stop offset=".5" stop-color="#9EA4AA"/><stop offset="1" stop-color="#C8CDD1"/></linearGradient></defs><path d="M2 3 H26 L29 7 V19 H2 Z" fill="url(#rfMe)" stroke="#7A8086" stroke-width=".8"/><circle cx="9" cy="12" r="4" fill="#3A3D40"/><circle cx="9" cy="12" r="2" fill="#1C1D1F"/><rect x="15" y="6" width="11" height="3" fill="#6A7076"/><circle cx="21" cy="14" r="1.3" fill="#5A5F64"/><path d="M4 5 H24" stroke="#fff" stroke-width=".8" opacity=".7"/></svg>`,
+    curl: "",
+    // Frimærke med takket kant og en lille scene i solnedgang
+    stamp: `<svg width="40" height="48" viewBox="0 0 40 48"><defs><mask id="rfPerf"><rect width="40" height="48" fill="#fff"/>${[...Array(9)].map((_, i) => `<circle cx="${2 + i * 4.5}" cy="0" r="1.6"/><circle cx="${2 + i * 4.5}" cy="48" r="1.6"/>`).join("")}${[...Array(11)].map((_, i) => `<circle cx="0" cy="${2 + i * 4.4}" r="1.6"/><circle cx="40" cy="${2 + i * 4.4}" r="1.6"/>`).join("")}</mask></defs><g mask="url(#rfPerf)"><rect width="40" height="48" fill="#FBF6E9"/><rect x="4" y="4" width="32" height="34" fill="#F3B04B"/><circle cx="20" cy="30" r="9" fill="#E8542A"/><path d="M4 38 L12 26 L18 31 L26 22 L36 34 V38 Z" fill="#2E3A4A"/><path d="M14 38 V31 Q20 26 26 31 V38" fill="#FF6A13" stroke="#16120F" stroke-width="1"/><text x="20" y="45" font-size="5" text-anchor="middle" font-family="Oswald, sans-serif" fill="#2E3A4A">DANMARK 27</text></g><path d="M-4 12 q6 -4 12 0 t12 0 t12 0 t12 0 M-4 17 q6 -4 12 0 t12 0 t12 0 t12 0" fill="none" stroke="#2A2A2A" stroke-width=".9" opacity=".45"/></svg>`,
+    // Gammelt gummistempel, lidt ujævnt i farven
+    postmark: `<svg width="62" height="62" viewBox="0 0 62 62"><defs><path id="rfArc" d="M31 31 m-21 0 a21 21 0 1 1 42 0 a21 21 0 1 1 -42 0"/><filter id="rfInk"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -1.6 1.25"/><feComposite in="SourceGraphic" operator="in"/></filter></defs><g filter="url(#rfInk)" fill="none" stroke="#C0392B" opacity=".75"><circle cx="31" cy="31" r="28" stroke-width="2.2"/><circle cx="31" cy="31" r="15" stroke-width="1.4"/><text font-size="7.6" font-family="Oswald, sans-serif" font-weight="700" letter-spacing="1.3" fill="#C0392B" stroke="none"><textPath href="#rfArc" startOffset="2%">ROSKILDE ★ FESTIVAL ★</textPath></text><text x="31" y="29" font-size="7" text-anchor="middle" font-family="Oswald, sans-serif" font-weight="700" fill="#C0392B" stroke="none">RF</text><text x="31" y="37" font-size="6" text-anchor="middle" font-family="Oswald, sans-serif" fill="#C0392B" stroke="none">2027</text></g></svg>`,
+  };
+  function deco(id) {
+    let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    const k = ["ring", "clip", "eraser", "curl", "sharpener", "stamp", "postmark", null][h % 8];
+    return k ? `<span class="deco ${k}" aria-hidden="true">${DECO[k]}</span>` : "";
+  }
 
   function bandCard(b, i) {
     const mine = myScore(b.id);
     return `<div class="band" data-band="${b.id}">
       <div class="jcard ${tilt(i)}">
+        ${deco(b.id)}
         <div class="row-wrap" style="justify-content:space-between">
           <button type="button" class="name" data-act="band" data-id="${b.id}">${esc(b.name)}</button>
           ${S.newIds.includes(b.id) ? `<span class="new">NY</span>` : ""}
