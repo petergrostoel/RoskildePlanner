@@ -4,6 +4,7 @@ Peter og Dittes app til at score bands og planlægge Roskilde Festival sammen.
 Virker på telefonen som en app (føj til hjemmeskærm) og offline på festivalen.
 
 - **Bands:** score alle navne som Skidt, Måske, Gerne eller Must. Filtre for ikke scoret, nye navne, mine Must og uenige.
+  "Missede" finder 3 bands med Skidt, Måske eller uden score, som du bør lytte til igen (live-anmeldelser og stil som dine Gerne/Must).
 - **Sammen:** hvad I er enige og uenige om, og hvilke koncerter appen foreslår, I hører sammen.
 - **Plan:** din plan for dagen med gåtid, hvornår du skal gå, og hvornår det er værd at gå tidligt. "Begge" viser jeres planer side om side. Ankomstregler pr. scene og score.
 - **Festival:** hvad der spiller nu og næste, check-in, bedste alternativ, private aftaler og "Hent opdateringer".
@@ -23,7 +24,11 @@ Virker på telefonen som en app (føj til hjemmeskærm) og offline på festivale
    "Verify JWT with legacy secret" fra (funktionen tjekker selv, at man er logget ind).
    Appen henter derefter nye navne, datoer, scener og senere tidspunkter, når den åbnes (højst hvert 20. minut),
    og når man trykker "Hent opdateringer".
-5. **Par:** Peter og Ditte logger ind hver for sig. Den første trykker "Opret par" og giver koden til den anden.
+5. **Missede bands:** kør `supabase/migrations/20261220130000_missed.sql` i SQL Editor. Opret en API-nøgle på
+   https://platform.claude.com (Settings → API keys), og læg den i Supabase under Edge Functions → Secrets som
+   `ANTHROPIC_API_KEY`. Deploy så en ny funktion `rf-missed` med indholdet af `supabase/functions/rf-missed/index.ts`
+   (som i punkt 4, og slå også her "Verify JWT with legacy secret" fra). Hver søgning koster et par kroner hos Anthropic.
+6. **Par:** Peter og Ditte logger ind hver for sig. Den første trykker "Opret par" og giver koden til den anden.
 
 ## Filer
 
@@ -37,6 +42,7 @@ Virker på telefonen som en app (føj til hjemmeskærm) og offline på festivale
 | `sw.js` | Gør appen tilgængelig offline |
 | `supabase/` | Databaseopsætning og lineup-funktion |
 | `supabase/functions/rf-lineup/` | Henter lineup fra roskilde-festival.dk (test: `node test/lineup.test.mjs`) |
+| `supabase/functions/rf-missed/` | "Missede bands": Claude læser anmeldelser og foreslår 3 bands (test: `node test/missed.test.mjs`) |
 | `.github/workflows/` | Gemmer festivalens sider i `snapshots/` til test (kør manuelt) |
 
 ## Mangler endnu
