@@ -9,7 +9,7 @@
   });
   const $ = (s, el = document) => el.querySelector(s);
   const TZ = "Europe/Copenhagen";
-  const VERSION = 10; // tæl op ved hver udgivelse (også ?v= i index.html og CACHE i sw.js)
+  const VERSION = 11; // tæl op ved hver udgivelse (også ?v= i index.html og CACHE i sw.js)
 
   // ---------------------------------------------------------------- små hjælpere
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -359,6 +359,10 @@
         let why = error.message || String(error);
         try { const b = await error.context.clone().json(); why = b.error || b.message || why; } catch (_) { /* */ }
         throw new Error(why);
+      }
+      if (!data || typeof data !== "object" || !Array.isArray(data.recommendations)) {
+        // Fx Supabases "Hello"-skabelon i stedet for rf-missed, eller en fejl uden tekst.
+        throw new Error("Uventet svar fra funktionen rf-missed: " + JSON.stringify(data).slice(0, 160));
       }
       if (!data.recommendations.length && data.message) { S.missedErr = data.message; S.missed = null; }
       else S.missed = { at: data.at || new Date().toISOString(), recs: data.recommendations, considered: data.considered };
