@@ -187,3 +187,6 @@ nav.transport .badge { position: absolute; top: -6px; right: 4px; background: va
 .auth { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
 .auth .panel { width: 100%; max-width: 380px; }
 .empty { padding: 28px 12px; text-align: center; color: var(--muted); font-size: 14px; }
+/* Missede bands */
+.panel.missed { margin-top: -6px; gap: 6px; }
+.panel.missed a { color: var(--lcd, #9FE8D9); }

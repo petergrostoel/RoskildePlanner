@@ -9,7 +9,7 @@
   });
   const $ = (s, el = document) => el.querySelector(s);
   const TZ = "Europe/Copenhagen";
-  const VERSION = 9; // tæl op ved hver udgivelse (også ?v= i index.html og CACHE i sw.js)
+  const VERSION = 10; // tæl op ved hver udgivelse (også ?v= i index.html og CACHE i sw.js)
 
   // ---------------------------------------------------------------- små hjælpere
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -86,7 +86,9 @@
     tab: store.get("rf-tab", "bands"), filter: "all", q: "", shown: 40, day: null, planView: "mine",
     bands: [], ratings: {}, rules: {}, checkins: {}, choices: {}, rejected: new Set(), events: [],
     syncedAt: null, online: navigator.onLine, syncing: false, newIds: [],
+    missed: null, missedBusy: false, missedErr: null,
   };
+  const missedKey = () => `rf-missed-${S.user.id}-${year()}`;
   const year = () => CFG.year;
   const cacheKey = () => `rf-cache-${S.user.id}-${year()}`;
   const queueKey = () => `rf-queue-${S.user.id}`;
@@ -318,13 +320,14 @@
   // ---------------------------------------------------------------- faneblad: Bands
   function viewBands() {
     const q = S.q.trim().toLowerCase();
-    const filters = [["all", "Alle"], ["unrated", "Ikke scoret"], ["new", "Nye"], ["must", "Mine Must"], ["split", "Uenige"]];
+    const filters = [["all", "Alle"], ["unrated", "Ikke scoret"], ["new", "Nye"], ["must", "Mine Must"], ["split", "Uenige"], ["missed", "Missede"]];
     let list = S.bands.filter((b) => !q || (b.name + " " + (b.genre || "") + " " + country(b.country)).toLowerCase().includes(q));
     if (S.filter === "unrated") list = list.filter((b) => !myScore(b.id));
     if (S.filter === "new") list = list.filter((b) => S.newIds.includes(b.id));
     if (S.filter === "must") list = list.filter((b) => myScore(b.id) === 5);
     if (S.filter === "split") list = list.filter((b) => { const a = myScore(b.id), t = theirScore(b.id); return a && t && Math.abs(a - t) >= 2; });
     const rated = S.bands.filter((b) => myScore(b.id)).length;
+    if (S.filter === "missed") list = [];
     const more = list.length > S.shown;
     return `
       <div class="lcd"><span class="mid">${rated} AF ${S.bands.length} SCORET</span></div>
@@ -333,9 +336,66 @@
       <div class="row-wrap">${filters.map(([k, l]) => `<button type="button" class="key${S.filter === k ? " on" : ""}" data-act="filter" data-v="${k}">${l}${k === "new" && S.newIds.length ? ` (${S.newIds.length})` : ""}</button>`).join("")}</div>
       ${S.filter === "new" && S.newIds.length ? `<button type="button" class="ghost" data-act="seen">Markér alle som set</button>` : ""}
       ${!S.bands.length ? `<div class="empty">Ingen bands for ${year()} endnu.<br>Lineup hentes fra roskilde-festival.dk.<br><br>Tryk "Hent opdateringer" under Festival.</div>` : ""}
-      ${S.bands.length && !list.length ? `<div class="empty">Ingen bands her.</div>` : ""}
+      ${S.filter === "missed" ? viewMissed() : S.bands.length && !list.length ? `<div class="empty">Ingen bands her.</div>` : ""}
       ${list.slice(0, S.shown).map(bandCard).join("")}
       ${more ? `<button type="button" class="key wide" data-act="more">Vis flere (${list.length - S.shown})</button>` : ""}`;
+  }
+
+  // ---------------------------------------------------------------- Missede bands
+  // Claude gennemgår bands med Skidt, Måske eller uden score, læser live-anmeldelser og omtale
+  // og foreslår 3, du bør lytte til igen. Søgningen sker kun, når du trykker på knappen.
+  const MISSED_KEEP_H = 12; // så længe vises sidste svar igen i stedet for en ny (betalt) søgning
+  function missedOpen() {
+    const m = S.missed;
+    return !!(m && m.recs && m.recs.some((r) => !r.decision) && Date.now() - Date.parse(m.at) < MISSED_KEEP_H * 3600e3);
+  }
+  async function findMissed() {
+    if (S.missedBusy) return;
+    if (!navigator.onLine) { S.missedErr = "Kræver net. Søgningen læser anmeldelser på nettet."; render(); return; }
+    S.missedBusy = true; S.missedErr = null; render();
+    try {
+      const { data, error } = await sb.functions.invoke("rf-missed", { body: { year: year() } });
+      if (error) {
+        let why = error.message || String(error);
+        try { const b = await error.context.clone().json(); why = b.error || b.message || why; } catch (_) { /* */ }
+        throw new Error(why);
+      }
+      if (!data.recommendations.length && data.message) { S.missedErr = data.message; S.missed = null; }
+      else S.missed = { at: data.at || new Date().toISOString(), recs: data.recommendations, considered: data.considered };
+      store.set(missedKey(), S.missed);
+    } catch (e) {
+      S.missedErr = "Søgningen fejlede: " + (e.message || e);
+    } finally { S.missedBusy = false; render(); }
+  }
+  function decideMissed(id, decision) {
+    const r = S.missed && S.missed.recs.find((x) => x.band_id === id);
+    if (!r || r.decision) return;
+    r.decision = decision; store.set(missedKey(), S.missed);
+    queue({ t: "rf_second_chance", k: "up", on: "user_id,band_id", row: { user_id: S.user.id, band_id: id, decision, decided_at: new Date().toISOString() } });
+  }
+  function viewMissed() {
+    const btn = (l) => `<button type="button" class="key wide" data-act="findmissed"${S.missedBusy ? " disabled" : ""}>${l}</button>`;
+    if (S.missedBusy) return `<div class="empty">Claude læser anmeldelser og sammenligner med din smag …<br>Det tager typisk 1–2 minutter.</div>`;
+    const err = S.missedErr ? `<p class="notice error">${esc(S.missedErr)}</p>` : "";
+    const m = S.missed;
+    if (!m || !m.recs || !m.recs.length) return err + `<div class="empty">Find bands med Skidt, Måske eller uden score, som du måske har undervurderet.</div>` + btn("Find 3 bands, jeg har misset");
+    const at = new Date(m.at).toLocaleString("da-DK", { timeZone: TZ, dateStyle: "short", timeStyle: "short" });
+    return err + `<span class="muted">Anbefalet ${at}${m.considered ? ` ud fra ${m.considered} bands` : ""}. Score bandet igen, eller bekræft din score, så anbefales det ikke igen.</span>`
+      + m.recs.map((r, i) => {
+        const b = bandById(r.band_id); if (!b) return "";
+        const cur = myScore(b.id);
+        const verdict = r.decision ? `<span class="chip c4">${r.decision === "kept" ? "Bekræftet" : "Scoret igen"} · anbefales ikke igen</span>`
+          : cur ? `<span>Du gav ${chip(cur)}. Mener du det?</span><button type="button" class="ghost" data-act="keepmissed" data-id="${b.id}">Ja, behold ${WORD[cur]}</button>`
+          : `<span class="muted">Du har ikke scoret det endnu.</span><button type="button" class="ghost" data-act="keepmissed" data-id="${b.id}">Nej tak, anbefal ikke igen</button>`;
+        return `${bandCard(b, i)}
+          <div class="panel missed">
+            <span class="kicker">Derfor</span><span>${esc(r.why)}</span>
+            ${r.like && r.like.length ? `<span class="muted">Minder om: ${r.like.map(esc).join(", ")}</span>` : ""}
+            ${r.live ? `<span class="kicker">Live</span><span>${esc(r.live)}</span>` : ""}
+            ${r.sources && r.sources.length ? `<span class="muted small">${r.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>`).join(" · ")}</span>` : ""}
+            <div class="row-wrap">${verdict}</div>
+          </div>`;
+      }).join("") + btn("Find 3 nye");
   }
 
   function bandSheet(id) {
@@ -641,11 +701,15 @@
     const a = el.dataset.act, id = el.dataset.id, v = el.dataset.v, me = S.user && S.user.id;
     switch (a) {
       case "tab": S.tab = v; store.set("rf-tab", v); S.shown = 40; render(); window.scrollTo(0, 0); break;
-      case "filter": S.filter = v; S.shown = 40; render(); break;
+      case "filter": S.filter = v; S.shown = 40; if (v === "missed") { S.missedErr = null; if (!missedOpen()) { findMissed(); break; } } render(); break;
+      case "findmissed": findMissed(); break;
+      case "keepmissed": decideMissed(id, "kept"); render(); break;
       case "more": S.shown += 40; render(); break;
       case "seen": markSeen(); break;
       case "score": {
         const val = +v, cur = myScore(id);
+        const rescored = S.missed && S.missed.recs && S.missed.recs.some((r) => r.band_id === id && !r.decision);
+        if (rescored) decideMissed(id, "rescored");
         if (cur === val) write({ t: "rf_ratings", k: "del", match: { user_id: me, band_id: id } });
         else write({ t: "rf_ratings", k: "up", on: "user_id,band_id", row: { user_id: me, band_id: id, score: val, updated_at: new Date().toISOString() } });
         // Opdater tasterne på stedet (uden at hoppe i listen)
@@ -653,6 +717,7 @@
         const lcd = $("#main .lcd .mid");
         const badge = $('#nav [data-v="bands"] .badge'), n = unrated();
         if (badge && n) badge.textContent = n; else if (badge) badge.remove(); else if (n) $('#nav [data-v="bands"]').insertAdjacentHTML("beforeend", `<span class="badge">${n}</span>`);
+        if (rescored && S.filter === "missed") { render(); break; }
         if (lcd && S.tab === "bands") lcd.textContent = `${S.bands.filter((b) => myScore(b.id)).length} AF ${S.bands.length} SCORET`;
         break;
       }
@@ -741,6 +806,7 @@
     $("#auth-view").hidden = true; $("#app-view").hidden = false;
     bump();
     const cached = loadCache();
+    S.missed = store.get(missedKey(), null);
     if (cached && S.me) render();
     else { $("#main").innerHTML = `<div class="empty">Henter…</div>`; $("#nav").hidden = true; }
     const r = await fetchAll();
@@ -756,7 +822,7 @@
     }
   }
   function showAuth() {
-    S.user = null; S.me = null; S.partner = null; S.started = false;
+    S.user = null; S.me = null; S.partner = null; S.started = false; S.missed = null; S.missedErr = null;
     $("#app-view").hidden = true; $("#auth-view").hidden = false; closeSheet();
   }
   function translateAuthError(m) {
